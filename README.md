@@ -2,10 +2,18 @@
 
 Proyek ini berisi tujuh berkas SQL untuk **PostgreSQL** yang membangun basis data kepegawaian perusahaan: 5 departemen, 4 jabatan, 5 proyek, **10.030 pegawai** (30 data manual terarah + 10.000 data uji yang dibangkitkan otomatis), dan 24 penugasan proyek. Skrip mencakup perancangan skema dan constraint, pengisian serta perubahan data (DML), lima query *subquery*, dua *view*, kontrol akses berbasis *least privilege* (DCL), dan analisis indeks dengan `EXPLAIN ANALYZE`.
 
-> **Status:** seluruh angka pada README ini dihitung ulang dari data di `02_dml.sql` (bagian 5). Skrip belum dijalankan langsung pada PostgreSQL saat README ini disusun, dan hasil `EXPLAIN ANALYZE` pada bagian 6.7 adalah catatan yang tertulis di `06_index.sql`, bukan hasil yang dijalankan ulang (bagian 5.7 dan 9).
+## Anggota Kelompok
 
-Setiap kasus uji diberi kode **KU-01 s.d. KU-09** (bagian 6.8) agar mudah ditelusuri antara skrip, hasil, dan laporan.
+| No | Nama | NIM |
+|---:|---|---|
+| 1 | AHMAD SAINURI MUBARAK | 105841103825 |
+| 2 | MUH. LUTHFI HAKIM | 105841104125 |
+| 3 | MUH. RESKI RAMADANI | 105841104325 |
+| 4 | MUHAMMAD ROFI BASRI | 105841104525 |
+| 5 | DIMAS DWI ALDIANSYAH | 105841104825 |
+| 6 | MUHAMMAD FIKRI FAHREZI | 105841106925 |
 
+---
 ## 1. Isi paket
 
 | Berkas | Ukuran | Statement | Keterangan |
