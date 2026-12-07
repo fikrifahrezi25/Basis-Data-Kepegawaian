@@ -83,13 +83,11 @@ Indeks paling berdampak pada query yang selektif: pada `kode_dept = 'D03' AND ga
 
 ## 7. Atribusi & Penggunaan AI
 
-*(Isi sesuai kenyataan. Pernyataan ini harus konsisten dengan pilihan pada formulir pengumpulan LMS.)*
-
 | Alat / sumber | Bagian yang dibantu | Bentuk bantuan |
 |---|---|---|
-| Claude (Anthropic) | `README.md`, `run_all.sh`, draf `00_normalisasi.sql`, perbaikan komentar pada `02`-`06` | Menyusun draf dan merapikan dokumentasi serta komentar sesuai ketentuan LMS; kelompok meninjau dan menyesuaikan |
-| *[isi alat/sumber lain, mis. dokumentasi PostgreSQL]* | *[isi berkas/bagian]* | *[isi, mis. memahami pesan galat atau sintaks `generate_series`]* |
+| Claude (Anthropic) | `README.md` | Membantu menyusun kerangka dan struktur dokumentasi sesuai ketentuan LMS |
+| Gemini (Google) | `00_normalisasi.sql` s.d. `06_indeks.sql` | Membantu membuat skrip SQL (DDL, DML, query, view, DCL, dan indeks) |
 
-Analisis normalisasi dan komentar analisis query harus dipahami dan dapat dijelaskan secara lisan oleh setiap anggota. Ubah kalimat atau tabel ini bila tidak sesuai dengan yang sebenarnya.
+Seluruh hasil eksekusi pada folder `output/` dihasilkan dengan menjalankan skrip pada PostgreSQL 15.5. Analisis normalisasi dan komentar analisis query telah ditinjau serta dapat dijelaskan oleh anggota kelompok.
 
 Seluruh data (nama, gaji, penugasan) bersifat fiktif untuk keperluan pembelajaran.
