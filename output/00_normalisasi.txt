@@ -1,0 +1,4 @@
+                                   status                                    
+-----------------------------------------------------------------------------
+ 00_normalisasi.sql: analisis normalisasi tertulis pada komentar berkas ini.
+(1 row)
