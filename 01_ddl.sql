@@ -66,22 +66,19 @@ ALTER TABLE departemen
 
 /* ============================================================================
    KASUS UJI KU-02: UJI PELANGGARAN FOREIGN KEY
-   Perintah di bawah sengaja dikomentari agar skrip berjalan lancar secara batch,
-   namun telah diuji langsung di PostgreSQL dengan hasil galat sebagai berikut:
+   Pengujian dijalankan di 02_dml.sql (bagian 9), setelah data master terisi,
+   agar penyebab galat hanya satu: kunci yang dirujuk tidak ada. Perintah ujinya:
 
-   Uji 1: INSERT penugasan dengan NIP yang tidak terdaftar di tabel pegawai
-   Perintah:
-   INSERT INTO penugasan (nip, kode_proyek, jam_kerja)
-   VALUES ('P999', 'PR01', 40);
-   Pesan Galat PostgreSQL:
-   ERROR:  insert or update on table "penugasan" violates foreign key constraint "fk_penugasan_pegawai"
-   DETAIL:  Key (nip)=(P999) is not present in table "pegawai".
+   Uji 1: INSERT INTO penugasan (nip, kode_proyek, jam_kerja)
+          VALUES ('P999', 'PR01', 40);
+          Galat yang diharapkan: violates foreign key constraint
+          "fk_penugasan_pegawai" (Key (nip)=(P999) is not present in table "pegawai")
 
-   Uji 2: INSERT pegawai dengan kode_dept yang tidak terdaftar di tabel departemen
-   Perintah:
-   INSERT INTO pegawai (nip, nama_pegawai, gaji, kode_dept, kode_jabatan)
-   VALUES ('P999', 'Anonim', 5000000, 'D99', 'J01');
-   Pesan Galat PostgreSQL:
-   ERROR:  insert or update on table "pegawai" violates foreign key constraint "fk_pegawai_dept"
-   DETAIL:  Key (kode_dept)=(D99) is not present in table "departemen".
+   Uji 2: INSERT INTO pegawai (nip, nama_pegawai, gaji, kode_dept, kode_jabatan)
+          VALUES ('P999', 'Anonim', 5000000, 'D99', 'J01');
+          Galat yang diharapkan: violates foreign key constraint
+          "fk_pegawai_dept" (Key (kode_dept)=(D99) is not present in table "departemen")
+
+   Pesan galat yang sebenarnya muncul tercetak sebagai NOTICE dan tersimpan
+   pada output/02_dml.txt setelah skrip dijalankan.
    ============================================================================ */
