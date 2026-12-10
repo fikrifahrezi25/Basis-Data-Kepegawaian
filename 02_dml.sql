@@ -4,6 +4,9 @@
    serta Operasi UPDATE dan DELETE
    ============================================================================ */
 
+-- 0. Kosongkan tabel agar berkas ini dapat dijalankan ulang tanpa menjalankan 01_ddl.sql (KU-01)
+TRUNCATE TABLE penugasan, pegawai, proyek, jabatan, departemen CASCADE;
+
 -- 1. Data Master Departemen (D01-D05)
 -- Catatan Desain Uji: D05 (Riset & Inovasi) sengaja tidak memiliki pegawai yang
 -- ditugaskan pada proyek mana pun untuk menguji Q3 (KU-04).
@@ -30,7 +33,8 @@ INSERT INTO proyek (kode_proyek, nama_proyek) VALUES
     ('PR05', 'Sistem Keamanan Zero-Trust');
 
 -- 4. Data 30 Pegawai Manual (P001 - P030) dengan variasi gaji antardepartemen
--- D01 dibuat memiliki rentang gaji tertinggi untuk pengujian Q2 (> ALL departemen lain)
+-- Desain uji Q2 (> ALL): gaji tertinggi D03 adalah 12.500.000 (P012); lima pegawai
+-- dari D01, D02, dan D04 bergaji lebih tinggi sehingga Q2 menghasilkan 5 baris.
 INSERT INTO pegawai (nip, nama_pegawai, gaji, kode_dept, kode_jabatan) VALUES
     ('P001', 'Budi Santoso',      18500000, 'D01', 'J04'),
     ('P002', 'Rina Wijaya',       16000000, 'D01', 'J03'),
@@ -66,7 +70,8 @@ INSERT INTO pegawai (nip, nama_pegawai, gaji, kode_dept, kode_jabatan) VALUES
 -- 5. Data Penugasan Proyek
 -- Catatan Desain Uji:
 -- * Pegawai dari D05 (P023-P026) sengaja TIDAK dimasukkan ke penugasan (uji KU-04).
--- * Pegawai P027-P030 sengaja TIDAK memiliki proyek sehingga Q5 bernilai 0 (uji KU-05).
+-- * Pegawai P027-P030 juga TIDAK memiliki proyek. Bersama P023-P026 (seluruh D05),
+--   maka delapan pegawai (P023-P030) bernilai 0 pada Q5 (uji KU-05).
 INSERT INTO penugasan (nip, kode_proyek, jam_kerja) VALUES
     ('P001', 'PR01', 120),
     ('P001', 'PR05', 80),
@@ -114,12 +119,38 @@ SET gaji = gaji * 1.10
 WHERE nip = 'P001';
 
 -- 8. Operasi DML: DELETE
--- Tujuan: Menghapus penugasan sementara P022 pada proyek PR04 karena
--- realokasi sumber daya, lalu menyisipkan baris uji sementara untuk dihapus bersih.
+-- Tujuan: menunjukkan DELETE dengan klausa WHERE pada kunci komposit. Sebuah baris
+-- penugasan uji sementara (P022 pada PR03, 15 jam) disisipkan lebih dulu, lalu
+-- dihapus. Penugasan asli P022 pada PR04 tidak tersentuh.
 INSERT INTO penugasan (nip, kode_proyek, jam_kerja)
 VALUES ('P022', 'PR03', 15);
 
--- Dampak: Menghapus 1 baris penugasan sementara milik P022 pada PR03 tanpa
--- memengaruhi master data pegawai P022 maupun proyek PR03.
+-- Dampak: tepat 1 baris (P022-PR03) terhapus; master pegawai dan proyek tidak
+-- terpengaruh. Jumlah penugasan akhir tetap 24.
 DELETE FROM penugasan
 WHERE nip = 'P022' AND kode_proyek = 'PR03';
+
+-- 9. KASUS UJI KU-02: pelanggaran FOREIGN KEY harus ditolak
+-- Tiap uji dibungkus blok DO agar galat yang diharapkan tercetak sebagai NOTICE
+-- dan skrip tetap berlanjut. Bila INSERT justru berhasil, skrip dihentikan.
+-- Uji 1: penugasan dengan nip yang tidak ada
+DO $$
+BEGIN
+    EXECUTE $q$INSERT INTO penugasan (nip, kode_proyek, jam_kerja)
+                VALUES ('P999', 'PR01', 40)$q$;
+    RAISE EXCEPTION 'KU-02 Uji 1 GAGAL: INSERT tidak ditolak';
+EXCEPTION WHEN foreign_key_violation THEN
+    RAISE NOTICE 'KU-02 Uji 1 DITOLAK sesuai harapan: %', SQLERRM;
+END
+$$;
+
+-- Uji 2: pegawai dengan kode_dept yang tidak ada
+DO $$
+BEGIN
+    EXECUTE $q$INSERT INTO pegawai (nip, nama_pegawai, gaji, kode_dept, kode_jabatan)
+                VALUES ('P999', 'Anonim', 5000000, 'D99', 'J01')$q$;
+    RAISE EXCEPTION 'KU-02 Uji 2 GAGAL: INSERT tidak ditolak';
+EXCEPTION WHEN foreign_key_violation THEN
+    RAISE NOTICE 'KU-02 Uji 2 DITOLAK sesuai harapan: %', SQLERRM;
+END
+$$;
