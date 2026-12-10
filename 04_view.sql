@@ -4,7 +4,16 @@
    Mencakup kasus uji KU-06 dan KU-07.
    ============================================================================ */
 
--- 1. View Keamanan (Least Privilege): Menyembunyikan kolom sensitif `gaji`
+-- ----------------------------------------------------------------------------
+-- View 1: v_pegawai_publik
+-- Kebutuhan : staf non-keuangan perlu melihat identitas pegawai tanpa gaji.
+-- Alasan view (bukan query langsung): view menjadi lapisan pembatas kolom.
+--           Hak SELECT diberikan pada view saja, sehingga kolom gaji di tabel
+--           pegawai tidak pernah terbuka bagi staf_hr (least privilege).
+--           Query langsung tidak bisa membatasi kolom per pengguna.
+-- Performa  : view biasa tidak menyimpan data; dieksekusi sebagai query atas
+--           tabel pegawai, sehingga indeks tabel dasar tetap dipakai.
+-- ----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_pegawai_publik AS
 SELECT
     nip,
@@ -13,7 +22,18 @@ SELECT
     kode_jabatan
 FROM pegawai;
 
--- 2. View Abstraksi & Agregasi: Ringkasan statistik per departemen
+-- ----------------------------------------------------------------------------
+-- View 2: v_ringkasan_departemen
+-- Kebutuhan : ringkasan jumlah pegawai, total gaji, dan rata-rata gaji per
+--           departemen, termasuk departemen tanpa pegawai.
+-- Alasan view : agregasi dengan JOIN ditulis sekali dan dipakai ulang oleh
+--           laporan lain tanpa mengulang query yang panjang (abstraksi).
+--           LEFT JOIN menjaga departemen kosong tetap tampil dengan jumlah 0;
+--           COALESCE mengganti NULL hasil agregat menjadi 0.
+-- Performa  : agregasi dihitung ulang setiap view dibaca. Bila dibaca sangat
+--           sering pada data besar, materialized view dapat dipertimbangkan
+--           (perlu REFRESH MATERIALIZED VIEW setiap data pegawai berubah).
+-- ----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_ringkasan_departemen AS
 SELECT
     d.kode_dept,
@@ -28,75 +48,107 @@ GROUP BY d.kode_dept, d.nama_dept, d.lokasi_dept;
 
 /* ============================================================================
    ANALISIS SIFAT UPDATABLE VIEW
-   1. v_pegawai_publik -> TERMASUK UPDATABLE VIEW (Secara Otomatis oleh PostgreSQL)
-      Alasan:
-      - Hanya merujuk pada tepat satu tabel dasar (`pegawai`) pada klausa FROM.
-      - Tidak mengandung klausa DISTINCT, GROUP BY, HAVING, LIMIT, OFFSET, UNION,
-        atau fungsi agregat / window function.
-      - Setiap kolom pada view memetakan 1-ke-1 ke kolom asli di tabel `pegawai`
-        (termasuk Primary Key `nip`), dan kolom yang tidak disertakan (`gaji`)
-        tidak melanggar aturan penyisipan jika hanya dilakukan operasi UPDATE.
-
-   2. v_ringkasan_departemen -> BUKAN UPDATABLE VIEW (Read-Only View)
-      Alasan:
-      - Menggunakan operasi JOIN antara tabel `departemen` dan `pegawai`.
-      - Menggunakan klausa GROUP BY serta fungsi agregasi (COUNT, SUM, AVG).
-      - Secara matematis, DBMS tidak dapat memetakan balik perubahan pada nilai
-        agregat (misal mengubah `rata_rata_gaji`) ke baris individu di tabel dasar.
+   1. v_pegawai_publik -> UPDATABLE (otomatis di PostgreSQL)
+      - Hanya satu tabel dasar (pegawai) pada FROM.
+      - Tanpa DISTINCT, GROUP BY, HAVING, LIMIT, OFFSET, UNION, fungsi agregat,
+        atau window function.
+      - Tiap kolom memetakan 1-ke-1 ke kolom pegawai (termasuk PK nip).
+   2. v_ringkasan_departemen -> TIDAK UPDATABLE (read-only)
+      - Memakai JOIN dua tabel, GROUP BY, dan agregat COUNT/SUM/AVG.
+      - Perubahan pada nilai agregat tidak dapat dipetakan balik ke baris
+        tunggal di tabel dasar.
    ============================================================================ */
 
 -- ============================================================================
--- KASUS UJI KU-06: Verifikasi identitas hasil v_ringkasan_departemen
+-- KU-06: hasil v_ringkasan_departemen identik dengan query agregasi aslinya
+-- Hasil yang diharapkan: 5 baris pertama sesuai rekap per departemen
+-- (D01 2007 pegawai, D02 2006, D03 2006, D04 2007, D05 2004), dan query EXCEPT
+-- di bawah mengembalikan 0 baris.
 -- ============================================================================
-SELECT * FROM v_ringkasan_departemen ORDER BY kode_dept;
+SELECT
+    kode_dept,
+    nama_dept,
+    lokasi_dept,
+    jumlah_pegawai,
+    total_gaji,
+    rata_rata_gaji
+FROM v_ringkasan_departemen
+ORDER BY kode_dept;
 
--- Bukti bahwa tidak ada selisih baris (0 rows returned) antara view & query asli:
+-- Selisih view terhadap query asli (harus 0 baris). Dibuat dua arah agar
+-- baris yang hanya ada di salah satu sisi juga terdeteksi.
 (
-    SELECT * FROM v_ringkasan_departemen
+    SELECT kode_dept, nama_dept, lokasi_dept, jumlah_pegawai, total_gaji, rata_rata_gaji
+    FROM v_ringkasan_departemen
     EXCEPT
     SELECT
         d.kode_dept,
         d.nama_dept,
         d.lokasi_dept,
-        COUNT(p.nip) AS jumlah_pegawai,
-        COALESCE(SUM(p.gaji), 0) AS total_gaji,
-        ROUND(COALESCE(AVG(p.gaji), 0), 2) AS rata_rata_gaji
+        COUNT(p.nip),
+        COALESCE(SUM(p.gaji), 0),
+        ROUND(COALESCE(AVG(p.gaji), 0), 2)
     FROM departemen d
     LEFT JOIN pegawai p ON d.kode_dept = p.kode_dept
     GROUP BY d.kode_dept, d.nama_dept, d.lokasi_dept
+)
+UNION ALL
+(
+    SELECT
+        d.kode_dept,
+        d.nama_dept,
+        d.lokasi_dept,
+        COUNT(p.nip),
+        COALESCE(SUM(p.gaji), 0),
+        ROUND(COALESCE(AVG(p.gaji), 0), 2)
+    FROM departemen d
+    LEFT JOIN pegawai p ON d.kode_dept = p.kode_dept
+    GROUP BY d.kode_dept, d.nama_dept, d.lokasi_dept
+    EXCEPT
+    SELECT kode_dept, nama_dept, lokasi_dept, jumlah_pegawai, total_gaji, rata_rata_gaji
+    FROM v_ringkasan_departemen
 );
 
-
 -- ============================================================================
--- KASUS UJI KU-07: Pembuktian Empiris Updatable View
+-- KU-07: pembuktian empiris updatable view
 -- ============================================================================
--- A. Percobaan UPDATE melalui v_pegawai_publik -> BERHASIL
+-- A. UPDATE melalui v_pegawai_publik -> BERHASIL dan tembus ke tabel pegawai
 UPDATE v_pegawai_publik
 SET nama_pegawai = 'Budi Santoso, M.Kom.'
 WHERE nip = 'P001';
 
--- Verifikasi perubahan tembus hingga ke tabel induk `pegawai`:
 SELECT nip, nama_pegawai FROM pegawai WHERE nip = 'P001';
 
--- Kembalikan nama semula agar konsisten:
+-- Kembalikan nama semula agar data konsisten
 UPDATE v_pegawai_publik
 SET nama_pegawai = 'Budi Santoso'
 WHERE nip = 'P001';
 
-/* B. Percobaan UPDATE melalui v_ringkasan_departemen -> GAGAL
-   Perintah uji yang dijalankan:
-   UPDATE v_ringkasan_departemen
-   SET lokasi_dept = 'Semarang'
-   WHERE kode_dept = 'D01';
+-- B. UPDATE melalui v_ringkasan_departemen -> GAGAL
+-- Dibungkus blok DO agar galat sebenarnya tercetak sebagai NOTICE dan skrip
+-- berlanjut. Bila UPDATE justru berhasil, skrip dihentikan.
+DO $$
+DECLARE
+    v_gagal boolean := false;
+BEGIN
+    BEGIN
+        EXECUTE $q$UPDATE v_ringkasan_departemen
+                    SET lokasi_dept = 'Semarang'
+                    WHERE kode_dept = 'D01'$q$;
+    EXCEPTION WHEN OTHERS THEN
+        v_gagal := true;
+        RAISE NOTICE 'KU-07 B DITOLAK sesuai harapan (SQLSTATE %): %', SQLSTATE, SQLERRM;
+    END;
+    IF NOT v_gagal THEN
+        RAISE EXCEPTION 'KU-07 B GAGAL: UPDATE pada view agregat tidak ditolak';
+    END IF;
+END
+$$;
 
-   Pesan Galat PostgreSQL yang muncul:
-   ERROR:  cannot update view "v_ringkasan_departemen"
-   DETAIL:  Views containing GROUP BY are not automatically updatable.
-   HINT:  To enable updating the view, provide an INSTEAD OF UPDATE trigger or an unconditional ON UPDATE DO INSTEAD rule.
-
-   Analisis Penyebab:
-   PostgreSQL menolak operasi DML langsung karena view mengandung klausa GROUP BY,
-   JOIN multi-tabel, dan fungsi agregasi sehingga tidak memiliki pemetaan 1-ke-1
-   ke baris tunggal tabel dasar. Untuk membuatnya dapat diubah, diperlukan trigger
-   INSTEAD OF UPDATE secara eksplisit.
-*/
+/* Galat yang lazim muncul pada PostgreSQL untuk percobaan B (salin pesan
+   aktual dari output/04_view.txt setelah menjalankan skrip):
+     cannot update view "v_ringkasan_departemen"
+     DETAIL: Views containing GROUP BY are not automatically updatable.
+   Analisis penyebab: view mengandung JOIN, GROUP BY, dan fungsi agregat
+   sehingga tidak ada pemetaan 1-ke-1 ke baris tunggal tabel dasar. Agar bisa
+   diubah, diperlukan trigger INSTEAD OF UPDATE secara eksplisit. */
