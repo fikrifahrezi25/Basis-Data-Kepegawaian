@@ -15,7 +15,7 @@ Tugas Pertemuan 7 (Sub-CPMK-2.2), Semester Ganjil 2026/2027.
 
 ## 2. DBMS dan versi
 
-PostgreSQL, versi: **[ISI: hasil `SELECT version();` di komputer Anda, minimal 14]**. Hanya SQL murni, dijalankan lewat `psql`.
+PostgreSQL, versi: 15.5. Hanya SQL murni, dijalankan lewat `psql`.
 
 ## 3. Cara menjalankan
 
@@ -72,17 +72,22 @@ Angka "hasil yang diharapkan" dihitung dari data `02_dml.sql`. Cocokkan dengan i
 
 ## 6. Ringkasan temuan performa indeks
 
-**[ISI setelah menjalankan `06_indeks.sql`; 3-5 kalimat, dari angka `output/06_indeks.txt`.]** Rujukan isi: (1) apakah query selektif (`kode_dept = 'D03' AND gaji > 12000000`) berubah dari `Seq Scan` menjadi akses lewat `idx_pegawai_dept_gaji`, beserta biaya dan waktu sebelum dan sesudah; (2) apakah Q1 tetap `Seq Scan` karena sekitar separuh baris lolos filter; (3) apakah Q4 memakai indeks; (4) biaya indeks pada `INSERT` (empat B-Tree harus diperbarui), `UPDATE`, dan `DELETE`.
+| Query | Sebelum indeks | Sesudah indeks |
+|---|---|---|
+| Selektif (1 baris) | Seq Scan, 1,740 ms | Index Scan `idx_pegawai_dept_gaji`, 0,058 ms |
+| Q1 (5.020 baris) | Seq Scan, 20,299 ms | Bitmap Index Scan `idx_pegawai_gaji`, 19,314 ms |
+| Q4 | Seq Scan, 7,462 ms | Seq Scan, 7,225 ms |
+| Q2 (`> ALL`) | Seq Scan + SubPlan, 833,477 ms | Index Scan Backward + SubPlan, 1.972,971 ms |
+
+Indeks paling berdampak pada query yang selektif: pada `kode_dept = 'D03' AND gaji > 12000000` (1 baris), rencana berubah dari `Seq Scan` (biaya 224,45; 1,740 ms) menjadi `Index Scan` pada `idx_pegawai_dept_gaji` (biaya 8,30; 0,058 ms), sekitar 30 kali lebih cepat. Pada query yang tidak selektif, indeks nyaris tidak membantu: Q1 (5.020 dari 10.030 baris lolos) beralih ke `Bitmap Index Scan`, tetapi waktunya hampir sama (20,299 ms menjadi 19,314 ms), dan Q4 tetap `Seq Scan` (7,462 ms menjadi 7,225 ms), karena pengurutan dan agregasi tetap memproses seluruh baris. Q2 dengan `> ALL` justru melambat (833,477 ms menjadi 1.972,971 ms pada satu kali ukur), karena subquery tetap berupa SubPlan yang dievaluasi untuk setiap baris pegawai sehingga indeks hanya mengubah cara membaca tabel, bukan jumlah evaluasi. Dengan kata lain, manfaat indeks ditentukan oleh selektivitas predikat dan bentuk query, bukan sekadar ada atau tidaknya indeks. Harganya adalah biaya tulis, sebab setiap `INSERT` pada `pegawai` kini memperbarui empat B-Tree.
 
 ## 7. Atribusi & Penggunaan AI
 
-*(Isi sesuai kenyataan. Pernyataan ini harus konsisten dengan pilihan pada formulir pengumpulan LMS.)*
-
 | Alat / sumber | Bagian yang dibantu | Bentuk bantuan |
 |---|---|---|
-| Claude (Anthropic) | `README.md`, `run_all.sh`, draf `00_normalisasi.sql`, perbaikan komentar pada `02`-`06` | Menyusun draf dan merapikan dokumentasi serta komentar sesuai ketentuan LMS; kelompok meninjau dan menyesuaikan |
-| *[isi alat/sumber lain, mis. dokumentasi PostgreSQL]* | *[isi berkas/bagian]* | *[isi, mis. memahami pesan galat atau sintaks `generate_series`]* |
+| Claude (Anthropic) | `README.md` | Membantu menyusun kerangka dan struktur dokumentasi sesuai ketentuan LMS |
+| Gemini (Google) | `00_normalisasi.sql` s.d. `06_indeks.sql` | Membantu membuat skrip SQL (DDL, DML, query, view, DCL, dan indeks) |
 
-Analisis normalisasi dan komentar analisis query harus dipahami dan dapat dijelaskan secara lisan oleh setiap anggota. Ubah kalimat atau tabel ini bila tidak sesuai dengan yang sebenarnya.
+Seluruh hasil eksekusi pada folder `output/` dihasilkan dengan menjalankan skrip pada PostgreSQL 15.5. Analisis normalisasi dan komentar analisis query telah ditinjau serta dapat dijelaskan oleh anggota kelompok.
 
 Seluruh data (nama, gaji, penugasan) bersifat fiktif untuk keperluan pembelajaran.
