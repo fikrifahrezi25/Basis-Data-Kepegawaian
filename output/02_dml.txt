@@ -1,0 +1,14 @@
+TRUNCATE TABLE
+INSERT 0 5
+INSERT 0 4
+INSERT 0 5
+INSERT 0 30
+INSERT 0 24
+INSERT 0 10000
+UPDATE 1
+INSERT 0 1
+DELETE 1
+psql:02_dml.sql:145: NOTICE:  KU-02 Uji 1 DITOLAK sesuai harapan: insert or update on table "penugasan" violates foreign key constraint "fk_penugasan_pegawai"
+DO
+psql:02_dml.sql:156: NOTICE:  KU-02 Uji 2 DITOLAK sesuai harapan: insert or update on table "pegawai" violates foreign key constraint "fk_pegawai_dept"
+DO

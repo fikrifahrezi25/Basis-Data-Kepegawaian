@@ -1,0 +1,21 @@
+psql:01_ddl.sql:7: NOTICE:  view "v_ringkasan_departemen" does not exist, skipping
+DROP VIEW
+psql:01_ddl.sql:8: NOTICE:  view "v_pegawai_publik" does not exist, skipping
+DROP VIEW
+psql:01_ddl.sql:9: NOTICE:  table "penugasan" does not exist, skipping
+DROP TABLE
+psql:01_ddl.sql:10: NOTICE:  table "pegawai" does not exist, skipping
+DROP TABLE
+psql:01_ddl.sql:11: NOTICE:  table "proyek" does not exist, skipping
+DROP TABLE
+psql:01_ddl.sql:12: NOTICE:  table "jabatan" does not exist, skipping
+DROP TABLE
+psql:01_ddl.sql:13: NOTICE:  table "departemen" does not exist, skipping
+DROP TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+ALTER TABLE
+ALTER TABLE

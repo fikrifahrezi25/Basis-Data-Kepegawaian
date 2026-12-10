@@ -1,0 +1,24 @@
+CREATE VIEW
+CREATE VIEW
+ kode_dept |       nama_dept       | lokasi_dept | jumlah_pegawai |   total_gaji   | rata_rata_gaji 
+-----------+-----------------------+-------------+----------------+----------------+----------------
+ D01       | Teknologi Informasi   | Jakarta     |           2007 | 12588350000.00 |     6272222.22
+ D02       | Keuangan & Akuntansi  | Jakarta     |           2006 | 12755400000.00 |     6358624.13
+ D03       | Sumber Daya Manusia   | Bandung     |           2006 | 12943700000.00 |     6452492.52
+ D04       | Pemasaran & Penjualan | Surabaya    |           2007 | 13153900000.00 |     6554010.96
+ D05       | Riset & Inovasi       | Yogyakarta  |           2004 | 13328200000.00 |     6650798.40
+(5 rows)
+
+ kode_dept | nama_dept | lokasi_dept | jumlah_pegawai | total_gaji | rata_rata_gaji 
+-----------+-----------+-------------+----------------+------------+----------------
+(0 rows)
+
+UPDATE 1
+ nip  |     nama_pegawai     
+------+----------------------
+ P001 | Budi Santoso, M.Kom.
+(1 row)
+
+UPDATE 1
+psql:04_view.sql:146: NOTICE:  KU-07 B DITOLAK sesuai harapan (SQLSTATE 55000): cannot update view "v_ringkasan_departemen"
+DO

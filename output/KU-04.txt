@@ -1,0 +1,9 @@
+BEGIN
+INSERT 0 1
+ kode_dept |     nama_dept     | lokasi_dept 
+-----------+-------------------+-------------
+ D05       | Riset & Inovasi   | Yogyakarta
+ D06       | Hukum & Kepatuhan | Medan
+(2 rows)
+
+ROLLBACK

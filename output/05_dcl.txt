@@ -1,0 +1,3 @@
+DO
+psql:05_dcl.sql:17: ERROR:  role "staf_hr" cannot be dropped because some objects depend on it
+DETAIL:  2 objects in database db_kepegawaian_kelompok2

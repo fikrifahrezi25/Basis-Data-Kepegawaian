@@ -1,0 +1,9 @@
+ nip  |  nama_pegawai  |       nama_dept       |    gaji     
+------+----------------+-----------------------+-------------
+ P001 | Budi Santoso   | Teknologi Informasi   | 20350000.00
+ P002 | Rina Wijaya    | Teknologi Informasi   | 16000000.00
+ P007 | Hendra Gunawan | Keuangan & Akuntansi  | 15000000.00
+ P017 | Joko Susilo    | Pemasaran & Penjualan | 14000000.00
+ P003 | Dimas Pratama  | Teknologi Informasi   | 13500000.00
+(5 rows)
+

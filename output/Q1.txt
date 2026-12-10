@@ -1,0 +1,24 @@
+  nip  |  nama_pegawai   |    gaji     
+-------+-----------------+-------------
+ P001  | Budi Santoso    | 20350000.00
+ P002  | Rina Wijaya     | 16000000.00
+ P007  | Hendra Gunawan  | 15000000.00
+ P017  | Joko Susilo     | 14000000.00
+ P003  | Dimas Pratama   | 13500000.00
+ P012  | Dewi Anggraini  | 12500000.00
+ P004  | Siti Rahmawati  | 12000000.00
+ P008  | Lestari Putri   | 11500000.00
+ P018  | Kartika Sari    | 10200000.00
+ P023  | Putri Amelia    |  9800000.00
+ P005  | Andi Saputra    |  9500000.00
+ P013  | Eko Prasetyo    |  9000000.00
+ G1049 | Pegawai 1049    |  8900000.00
+ G1099 | Pegawai 1099    |  8900000.00
+ G1149 | Pegawai 1149    |  8900000.00
+ G1199 | Pegawai 1199    |  8900000.00
+ G1249 | Pegawai 1249    |  8900000.00
+ G1299 | Pegawai 1299    |  8900000.00
+ G1349 | Pegawai 1349    |  8900000.00
+ G1399 | Pegawai 1399    |  8900000.00
+... (dipotong: hanya 20 baris pertama ditampilkan)
+(5020 rows)

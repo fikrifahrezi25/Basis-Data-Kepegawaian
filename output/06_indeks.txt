@@ -1,0 +1,198 @@
+psql:06_indeks.sql:11: NOTICE:  index "idx_pegawai_gaji" does not exist, skipping
+DROP INDEX
+psql:06_indeks.sql:12: NOTICE:  index "idx_pegawai_dept_gaji" does not exist, skipping
+DROP INDEX
+psql:06_indeks.sql:13: NOTICE:  index "idx_pegawai_jabatan" does not exist, skipping
+DROP INDEX
+ANALYZE
+ANALYZE
+          penanda           
+----------------------------
+ === SEBELUM INDEKS: Q1 ===
+(1 row)
+
+                                                            QUERY PLAN                                                             
+-----------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=594.44..602.80 rows=3343 width=22) (actual time=19.540..19.875 rows=5020 loops=1)
+   Sort Key: pegawai.gaji DESC, pegawai.nip
+   Sort Method: quicksort  Memory: 506kB
+   InitPlan 1 (returns $0)
+     ->  Aggregate  (cost=199.38..199.39 rows=1 width=32) (actual time=2.641..2.642 rows=1 loops=1)
+           ->  Seq Scan on pegawai pegawai_1  (cost=0.00..174.30 rows=10030 width=5) (actual time=0.001..0.861 rows=10030 loops=1)
+   ->  Seq Scan on pegawai  (cost=0.00..199.38 rows=3343 width=22) (actual time=2.651..5.015 rows=5020 loops=1)
+         Filter: (gaji > $0)
+         Rows Removed by Filter: 5010
+ Planning Time: 0.211 ms
+ Execution Time: 20.299 ms
+(11 rows)
+
+          penanda           
+----------------------------
+ === SEBELUM INDEKS: Q4 ===
+(1 row)
+
+                                                                QUERY PLAN                                                                
+------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=450.13..450.14 rows=2 width=127) (actual time=7.155..7.158 rows=2 loops=1)
+   Sort Key: agregat.rata_gaji DESC
+   Sort Method: quicksort  Memory: 25kB
+   InitPlan 1 (returns $0)
+     ->  Aggregate  (cost=199.38..199.39 rows=1 width=32) (actual time=2.581..2.581 rows=1 loops=1)
+           ->  Seq Scan on pegawai pegawai_1  (cost=0.00..174.30 rows=10030 width=5) (actual time=0.002..0.830 rows=10030 loops=1)
+   ->  Hash Join  (cost=249.66..250.74 rows=2 width=127) (actual time=7.146..7.149 rows=2 loops=1)
+         Hash Cond: ((d.kode_dept)::text = (agregat.kode_dept)::text)
+         ->  Seq Scan on departemen d  (cost=0.00..1.05 rows=5 width=23) (actual time=0.007..0.007 rows=5 loops=1)
+         ->  Hash  (cost=249.63..249.63 rows=2 width=76) (actual time=7.131..7.132 rows=2 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 9kB
+               ->  Subquery Scan on agregat  (cost=249.53..249.63 rows=2 width=76) (actual time=7.124..7.128 rows=2 loops=1)
+                     ->  HashAggregate  (cost=249.53..249.61 rows=2 width=76) (actual time=7.123..7.127 rows=2 loops=1)
+                           Group Key: pegawai.kode_dept
+                           Filter: (avg(pegawai.gaji) > $0)
+                           Batches: 1  Memory Usage: 24kB
+                           Rows Removed by Filter: 3
+                           ->  Seq Scan on pegawai  (cost=0.00..174.30 rows=10030 width=14) (actual time=0.003..0.850 rows=10030 loops=1)
+ Planning Time: 0.430 ms
+ Execution Time: 7.462 ms
+(20 rows)
+
+                penanda                
+---------------------------------------
+ === SEBELUM INDEKS: QS (selektif) ===
+(1 row)
+
+                                             QUERY PLAN                                             
+----------------------------------------------------------------------------------------------------
+ Seq Scan on pegawai  (cost=0.00..224.45 rows=1 width=22) (actual time=0.009..1.730 rows=1 loops=1)
+   Filter: ((gaji > '12000000'::numeric) AND ((kode_dept)::text = 'D03'::text))
+   Rows Removed by Filter: 10029
+ Planning Time: 0.068 ms
+ Execution Time: 1.740 ms
+(5 rows)
+
+              penanda               
+------------------------------------
+ === SEBELUM INDEKS: Q2 (> ALL) ===
+(1 row)
+
+                                                            QUERY PLAN                                                             
+-----------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1076150.94..1076163.47 rows=5015 width=41) (actual time=365.392..365.395 rows=5 loops=1)
+   Sort Key: p.gaji DESC
+   Sort Method: quicksort  Memory: 25kB
+   ->  Nested Loop  (cost=0.00..1075842.71 rows=5015 width=41) (actual time=360.436..365.371 rows=5 loops=1)
+         Join Filter: ((p.kode_dept)::text = (d.kode_dept)::text)
+         Rows Removed by Join Filter: 4
+         ->  Seq Scan on pegawai p  (cost=0.00..1075515.68 rows=5015 width=26) (actual time=360.417..365.347 rows=5 loops=1)
+               Filter: (SubPlan 1)
+               Rows Removed by Filter: 10025
+               SubPlan 1
+                 ->  Materialize  (cost=0.00..209.41 rows=2006 width=5) (actual time=0.000..0.000 rows=2 loops=10030)
+                       ->  Seq Scan on pegawai  (cost=0.00..199.38 rows=2006 width=5) (actual time=0.037..1.301 rows=2006 loops=1)
+                             Filter: ((kode_dept)::text = 'D03'::text)
+                             Rows Removed by Filter: 8024
+         ->  Materialize  (cost=0.00..1.07 rows=5 width=23) (actual time=0.002..0.003 rows=2 loops=5)
+               ->  Seq Scan on departemen d  (cost=0.00..1.05 rows=5 width=23) (actual time=0.009..0.010 rows=4 loops=1)
+ Planning Time: 0.219 ms
+ JIT:
+   Functions: 16
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 3.476 ms, Inlining 102.078 ms, Optimization 134.555 ms, Emission 121.707 ms, Total 361.815 ms
+ Execution Time: 833.477 ms
+(22 rows)
+
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+          penanda           
+----------------------------
+ === SESUDAH INDEKS: Q1 ===
+(1 row)
+
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=577.05..585.41 rows=3343 width=22) (actual time=18.748..19.080 rows=5020 loops=1)
+   Sort Key: pegawai.gaji DESC, pegawai.nip
+   Sort Method: quicksort  Memory: 506kB
+   InitPlan 1 (returns $0)
+     ->  Aggregate  (cost=199.38..199.39 rows=1 width=32) (actual time=2.711..2.712 rows=1 loops=1)
+           ->  Seq Scan on pegawai pegawai_1  (cost=0.00..174.30 rows=10030 width=5) (actual time=0.003..0.854 rows=10030 loops=1)
+   ->  Bitmap Heap Scan on pegawai  (cost=66.19..181.98 rows=3343 width=22) (actual time=3.315..4.272 rows=5020 loops=1)
+         Recheck Cond: (gaji > $0)
+         Heap Blocks: exact=74
+         ->  Bitmap Index Scan on idx_pegawai_gaji  (cost=0.00..65.36 rows=3343 width=0) (actual time=3.295..3.295 rows=5020 loops=1)
+               Index Cond: (gaji > $0)
+ Planning Time: 0.268 ms
+ Execution Time: 19.314 ms
+(13 rows)
+
+          penanda           
+----------------------------
+ === SESUDAH INDEKS: Q4 ===
+(1 row)
+
+                                                                QUERY PLAN                                                                
+------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=450.13..450.14 rows=2 width=127) (actual time=7.176..7.178 rows=2 loops=1)
+   Sort Key: agregat.rata_gaji DESC
+   Sort Method: quicksort  Memory: 25kB
+   InitPlan 1 (returns $0)
+     ->  Aggregate  (cost=199.38..199.39 rows=1 width=32) (actual time=2.601..2.602 rows=1 loops=1)
+           ->  Seq Scan on pegawai pegawai_1  (cost=0.00..174.30 rows=10030 width=5) (actual time=0.002..0.844 rows=10030 loops=1)
+   ->  Hash Join  (cost=249.66..250.74 rows=2 width=127) (actual time=7.167..7.170 rows=2 loops=1)
+         Hash Cond: ((d.kode_dept)::text = (agregat.kode_dept)::text)
+         ->  Seq Scan on departemen d  (cost=0.00..1.05 rows=5 width=23) (actual time=0.005..0.006 rows=5 loops=1)
+         ->  Hash  (cost=249.63..249.63 rows=2 width=76) (actual time=7.153..7.154 rows=2 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 9kB
+               ->  Subquery Scan on agregat  (cost=249.53..249.63 rows=2 width=76) (actual time=7.145..7.150 rows=2 loops=1)
+                     ->  HashAggregate  (cost=249.53..249.61 rows=2 width=76) (actual time=7.144..7.148 rows=2 loops=1)
+                           Group Key: pegawai.kode_dept
+                           Filter: (avg(pegawai.gaji) > $0)
+                           Batches: 1  Memory Usage: 24kB
+                           Rows Removed by Filter: 3
+                           ->  Seq Scan on pegawai  (cost=0.00..174.30 rows=10030 width=14) (actual time=0.002..0.873 rows=10030 loops=1)
+ Planning Time: 0.202 ms
+ Execution Time: 7.225 ms
+(20 rows)
+
+                penanda                
+---------------------------------------
+ === SESUDAH INDEKS: QS (selektif) ===
+(1 row)
+
+                                                           QUERY PLAN                                                           
+--------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using idx_pegawai_dept_gaji on pegawai  (cost=0.29..8.30 rows=1 width=22) (actual time=0.046..0.048 rows=1 loops=1)
+   Index Cond: (((kode_dept)::text = 'D03'::text) AND (gaji > '12000000'::numeric))
+ Planning Time: 0.071 ms
+ Execution Time: 0.058 ms
+(4 rows)
+
+              penanda               
+------------------------------------
+ === SESUDAH INDEKS: Q2 (> ALL) ===
+(1 row)
+
+                                                                          QUERY PLAN                                                                           
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..432961.28 rows=5015 width=41) (actual time=13.262..1972.048 rows=5 loops=1)
+   Join Filter: ((p.kode_dept)::text = (d.kode_dept)::text)
+   Rows Removed by Join Filter: 4
+   ->  Index Scan Backward using idx_pegawai_gaji on pegawai p  (cost=0.57..432634.25 rows=5015 width=26) (actual time=13.244..1972.022 rows=5 loops=1)
+         Filter: (SubPlan 1)
+         Rows Removed by Filter: 10025
+         SubPlan 1
+           ->  Materialize  (cost=0.29..81.42 rows=2006 width=5) (actual time=0.000..0.056 rows=985 loops=10030)
+                 ->  Index Only Scan using idx_pegawai_dept_gaji on pegawai  (cost=0.29..71.39 rows=2006 width=5) (actual time=0.082..0.520 rows=2006 loops=1)
+                       Index Cond: (kode_dept = 'D03'::text)
+                       Heap Fetches: 0
+   ->  Materialize  (cost=0.00..1.07 rows=5 width=23) (actual time=0.002..0.003 rows=2 loops=5)
+         ->  Seq Scan on departemen d  (cost=0.00..1.05 rows=5 width=23) (actual time=0.010..0.011 rows=4 loops=1)
+ Planning Time: 0.211 ms
+ JIT:
+   Functions: 14
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 0.823 ms, Inlining 0.000 ms, Optimization 0.466 ms, Emission 11.497 ms, Total 12.786 ms
+ Execution Time: 1972.971 ms
+(19 rows)
+

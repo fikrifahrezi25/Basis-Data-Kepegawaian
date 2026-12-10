@@ -1,0 +1,5 @@
+ kode_dept |    nama_dept    | lokasi_dept 
+-----------+-----------------+-------------
+ D05       | Riset & Inovasi | Yogyakarta
+(1 row)
+

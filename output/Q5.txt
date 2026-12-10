@@ -1,0 +1,34 @@
+ nip  |   nama_pegawai   | jumlah_proyek 
+------+------------------+---------------
+ P001 | Budi Santoso     |             2
+ P003 | Dimas Pratama    |             2
+ P002 | Rina Wijaya      |             1
+ P004 | Siti Rahmawati   |             1
+ P005 | Andi Saputra     |             1
+ P006 | Maya Kusuma      |             1
+ P007 | Hendra Gunawan   |             1
+ P008 | Lestari Putri    |             1
+ P009 | Fajar Nugroho    |             1
+ P010 | Nadia Permata    |             1
+ P011 | Rizky Ramadhan   |             1
+ P012 | Dewi Anggraini   |             1
+ P013 | Eko Prasetyo     |             1
+ P014 | Fitri Handayani  |             1
+ P015 | Galih Setiawan   |             1
+ P016 | Intan Maharani   |             1
+ P017 | Joko Susilo      |             1
+ P018 | Kartika Sari     |             1
+ P019 | Lukman Hakim     |             1
+ P020 | Mega Utami       |             1
+ P021 | Nanda Kurniawan  |             1
+ P022 | Oki Firmansyah   |             1
+ P023 | Putri Amelia     |             0
+ P024 | Qori Maulana     |             0
+ P025 | Reza Pahlevi     |             0
+ P026 | Salsa Nabila     |             0
+ P027 | Taufik Hidayat   |             0
+ P028 | Umi Kalsum       |             0
+ P029 | Vina Panduwinata |             0
+ P030 | Wahyu Hidayat    |             0
+(30 rows)
+

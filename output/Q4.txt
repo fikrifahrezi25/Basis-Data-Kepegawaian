@@ -1,0 +1,6 @@
+ kode_dept |       nama_dept       | jumlah_pegawai |   total_gaji   | rata_gaji_dept 
+-----------+-----------------------+----------------+----------------+----------------
+ D05       | Riset & Inovasi       |           2004 | 13328200000.00 |     6650798.40
+ D04       | Pemasaran & Penjualan |           2007 | 13153900000.00 |     6554010.96
+(2 rows)
+
