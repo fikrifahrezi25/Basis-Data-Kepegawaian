@@ -1,113 +1,57 @@
-/* ============================================================================
-   BERKAS 06_indeks.sql
-   Indeks B-Tree dan Komposit serta Analisis Rencana Eksekusi (KU-09)
+-- 1. Bersihkan hak dan role lama agar skrip dapat dijalankan ulang (idempotent)
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'staf_hr') THEN
+        REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM staf_hr;
+        REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM staf_hr;
+        REVOKE USAGE ON SCHEMA public FROM staf_hr;
+    END IF;
+END
+$$;
 
-   CARA PAKAI: jalankan berkas ini, lalu salin keluaran EXPLAIN ANALYZE asli
-   dari output/06_indeks.txt ke blok "SALIN HASIL" di bawah. Angka rencana
-   eksekusi TIDAK boleh ditulis dari perkiraan; harus dari mesin Anda sendiri.
-   ============================================================================ */
+DROP ROLE IF EXISTS staf_hr;
 
--- Bersihkan indeks lama agar skrip dapat dijalankan ulang
-DROP INDEX IF EXISTS idx_pegawai_gaji;
-DROP INDEX IF EXISTS idx_pegawai_dept_gaji;
-DROP INDEX IF EXISTS idx_pegawai_jabatan;
+-- 2. Buat role staf_hr
+CREATE ROLE staf_hr LOGIN PASSWORD 'PasswordHR2026!';
 
--- Statistik tabel dimutakhirkan sebelum pengukuran
-ANALYZE pegawai;
-ANALYZE departemen;
-
--- ============================================================================
--- TAHAP 1: RENCANA EKSEKUSI SEBELUM INDEKS
--- Empat query diukur:
---   Q1  : gaji > AVG(gaji)                          (tidak selektif, ~50% baris)
---   Q4  : agregasi per departemen                   (membaca seluruh tabel)
---   QS  : kode_dept = 'D03' AND gaji > 12000000     (SANGAT selektif, 1 baris)
---   Q2  : gaji > ALL (gaji D03)                     (pola subquery ALL)
--- ============================================================================
-SELECT '=== SEBELUM INDEKS: Q1 ===' AS penanda;
-EXPLAIN ANALYZE
-SELECT nip, nama_pegawai, gaji
-FROM pegawai
-WHERE gaji > (SELECT AVG(gaji) FROM pegawai)
-ORDER BY gaji DESC, nip ASC;
-
-SELECT '=== SEBELUM INDEKS: Q4 ===' AS penanda;
-EXPLAIN ANALYZE
-SELECT d.kode_dept, d.nama_dept, agregat.jumlah_pegawai, agregat.total_gaji,
-       ROUND(agregat.rata_gaji, 2) AS rata_gaji_dept
-FROM departemen d
-JOIN (
-    SELECT kode_dept, COUNT(nip) AS jumlah_pegawai, SUM(gaji) AS total_gaji,
-           AVG(gaji) AS rata_gaji
-    FROM pegawai
-    GROUP BY kode_dept
-) agregat ON d.kode_dept = agregat.kode_dept
-WHERE agregat.rata_gaji > (SELECT AVG(gaji) FROM pegawai)
-ORDER BY agregat.rata_gaji DESC;
-
-SELECT '=== SEBELUM INDEKS: QS (selektif) ===' AS penanda;
-EXPLAIN ANALYZE
-SELECT nip, nama_pegawai, gaji
-FROM pegawai
-WHERE kode_dept = 'D03' AND gaji > 12000000;
-
-SELECT '=== SEBELUM INDEKS: Q2 (> ALL) ===' AS penanda;
-EXPLAIN ANALYZE
-SELECT p.nip, p.nama_pegawai, d.nama_dept, p.gaji
-FROM pegawai p
-JOIN departemen d ON p.kode_dept = d.kode_dept
-WHERE p.gaji > ALL (SELECT gaji FROM pegawai WHERE kode_dept = 'D03')
-ORDER BY p.gaji DESC;
+-- 3. Hak minimal: USAGE pada schema dan SELECT hanya pada view publik
+GRANT USAGE ON SCHEMA public TO staf_hr;
+GRANT SELECT ON v_pegawai_publik TO staf_hr;
 
 -- ============================================================================
--- TAHAP 2: PEMBUATAN INDEKS
+-- KU-08: simulasi akses sebagai staf_hr
 -- ============================================================================
--- 1. B-Tree tunggal pada gaji: filter rentang dan pengurutan berdasarkan gaji
-CREATE INDEX idx_pegawai_gaji ON pegawai USING btree (gaji);
+-- Uji 1: baca v_pegawai_publik -> BERHASIL (2 baris, tanpa kolom gaji)
+SET ROLE staf_hr;
+SELECT nip, nama_pegawai, umur, status_pegawai, kode_dept, kode_jabatan
+FROM v_pegawai_publik
+WHERE nip IN ('P001', 'P002');
+RESET ROLE;
 
--- 2. Komposit (kode_dept, gaji): filter per departemen yang disertai kondisi
---    gaji, serta pencarian nilai terbesar/terkecil gaji dalam satu departemen
-CREATE INDEX idx_pegawai_dept_gaji ON pegawai USING btree (kode_dept, gaji);
+-- Uji 2: baca tabel pegawai (memuat gaji) langsung -> DITOLAK
+DO $$
+BEGIN
+    SET LOCAL ROLE staf_hr;
+    PERFORM nip, nama_pegawai, gaji FROM pegawai LIMIT 3;
+    RAISE EXCEPTION 'KU-08 Uji 2 GAGAL: staf_hr berhasil membaca tabel pegawai';
+EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'KU-08 Uji 2 DITOLAK sesuai harapan: %', SQLERRM;
+END
+$$;
 
--- 3. B-Tree pada foreign key kode_jabatan: mempercepat JOIN ke tabel jabatan
-CREATE INDEX idx_pegawai_jabatan ON pegawai USING btree (kode_jabatan);
+-- 4. REVOKE: cabut hak baca pada view
+REVOKE SELECT ON v_pegawai_publik FROM staf_hr;
 
-ANALYZE pegawai;
+-- Uji 3: setelah REVOKE, baca v_pegawai_publik -> DITOLAK
+DO $$
+BEGIN
+    SET LOCAL ROLE staf_hr;
+    PERFORM nip FROM v_pegawai_publik LIMIT 3;
+    RAISE EXCEPTION 'KU-08 Uji 3 GAGAL: staf_hr masih bisa membaca view setelah REVOKE';
+EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'KU-08 Uji 3 DITOLAK sesuai harapan: %', SQLERRM;
+END
+$$;
 
--- ============================================================================
--- TAHAP 3: RENCANA EKSEKUSI SESUDAH INDEKS (query identik dengan tahap 1)
--- ============================================================================
-SELECT '=== SESUDAH INDEKS: Q1 ===' AS penanda;
-EXPLAIN ANALYZE
-SELECT nip, nama_pegawai, gaji
-FROM pegawai
-WHERE gaji > (SELECT AVG(gaji) FROM pegawai)
-ORDER BY gaji DESC, nip ASC;
-
-SELECT '=== SESUDAH INDEKS: Q4 ===' AS penanda;
-EXPLAIN ANALYZE
-SELECT d.kode_dept, d.nama_dept, agregat.jumlah_pegawai, agregat.total_gaji,
-       ROUND(agregat.rata_gaji, 2) AS rata_gaji_dept
-FROM departemen d
-JOIN (
-    SELECT kode_dept, COUNT(nip) AS jumlah_pegawai, SUM(gaji) AS total_gaji,
-           AVG(gaji) AS rata_gaji
-    FROM pegawai
-    GROUP BY kode_dept
-) agregat ON d.kode_dept = agregat.kode_dept
-WHERE agregat.rata_gaji > (SELECT AVG(gaji) FROM pegawai)
-ORDER BY agregat.rata_gaji DESC;
-
-SELECT '=== SESUDAH INDEKS: QS (selektif) ===' AS penanda;
-EXPLAIN ANALYZE
-SELECT nip, nama_pegawai, gaji
-FROM pegawai
-WHERE kode_dept = 'D03' AND gaji > 12000000;
-
-SELECT '=== SESUDAH INDEKS: Q2 (> ALL) ===' AS penanda;
-EXPLAIN ANALYZE
-SELECT p.nip, p.nama_pegawai, d.nama_dept, p.gaji
-FROM pegawai p
-JOIN departemen d ON p.kode_dept = d.kode_dept
-WHERE p.gaji > ALL (SELECT gaji FROM pegawai WHERE kode_dept = 'D03')
-ORDER BY p.gaji DESC;
+-- Kondisi akhir proyek: kembalikan hak SELECT pada view publik
+GRANT SELECT ON v_pegawai_publik TO staf_hr;
