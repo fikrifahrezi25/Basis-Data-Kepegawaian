@@ -31,11 +31,18 @@ CREATE TABLE proyek (
 
 -- 3. Pembuatan Tabel Anak & Tabel Penghubung (Transactional/Bridge Tables)
 CREATE TABLE pegawai (
-    nip          VARCHAR(20) PRIMARY KEY,
-    nama_pegawai VARCHAR(100) NOT NULL,
-    gaji         NUMERIC(14, 2) NOT NULL CHECK (gaji > 0),
-    kode_dept    VARCHAR(10) NOT NULL,
-    kode_jabatan VARCHAR(10) NOT NULL,
+    nip            VARCHAR(20) PRIMARY KEY,
+    nama_pegawai   VARCHAR(100) NOT NULL,
+    umur           INT NOT NULL CHECK (umur BETWEEN 21 AND 75),
+    status_pegawai VARCHAR(20) NOT NULL CHECK (status_pegawai IN ('Aktif', 'Pra-Pensiun', 'Pensiun')),
+    gaji           NUMERIC(14, 2) NOT NULL CHECK (gaji > 0),
+    kode_dept      VARCHAR(10) NOT NULL,
+    kode_jabatan   VARCHAR(10) NOT NULL,
+    CONSTRAINT chk_konsistensi_umur_status CHECK (
+        (umur >= 60 AND status_pegawai = 'Pensiun') OR
+        (umur BETWEEN 46 AND 59 AND status_pegawai = 'Pra-Pensiun') OR
+        (umur < 46 AND status_pegawai = 'Aktif')
+    ),
     CONSTRAINT fk_pegawai_dept
         FOREIGN KEY (kode_dept) REFERENCES departemen(kode_dept)
         ON UPDATE CASCADE ON DELETE RESTRICT,
@@ -66,19 +73,7 @@ ALTER TABLE departemen
 
 /* ============================================================================
    KASUS UJI KU-02: UJI PELANGGARAN FOREIGN KEY
-   Pengujian dijalankan di 02_dml.sql (bagian 9), setelah data master terisi,
-   agar penyebab galat hanya satu: kunci yang dirujuk tidak ada. Perintah ujinya:
-
-   Uji 1: INSERT INTO penugasan (nip, kode_proyek, jam_kerja)
-          VALUES ('P999', 'PR01', 40);
-          Galat yang diharapkan: violates foreign key constraint
-          "fk_penugasan_pegawai" (Key (nip)=(P999) is not present in table "pegawai")
-
-   Uji 2: INSERT INTO pegawai (nip, nama_pegawai, gaji, kode_dept, kode_jabatan)
-          VALUES ('P999', 'Anonim', 5000000, 'D99', 'J01');
-          Galat yang diharapkan: violates foreign key constraint
-          "fk_pegawai_dept" (Key (kode_dept)=(D99) is not present in table "departemen")
-
-   Pesan galat yang sebenarnya muncul tercetak sebagai NOTICE dan tersimpan
-   pada output/02_dml.txt setelah skrip dijalankan.
+   Pengujian dijalankan di 02_dml.sql (bagian 9) setelah data master terisi.
+   - Uji 1: INSERT INTO penugasan dengan nip = 'P999' -> ditolak fk_penugasan_pegawai.
+   - Uji 2: INSERT INTO pegawai dengan kode_dept = 'D99' -> ditolak fk_pegawai_dept.
    ============================================================================ */
