@@ -1,244 +1,148 @@
-/* ============================================================================
-   BERKAS 03_query.sql
-   Implementasi dan Analisis Query Subquery (Sub-CPMK-2.2)
-   Mencakup kasus uji KU-03, KU-04, dan KU-05.
-   Catatan: baris penanda "-- Qn" dan "-- KU-nn" dipakai run_all.sh untuk
-   memisahkan hasil ke output/Qn.txt. Jangan mengubah bentuk baris penanda itu.
-   ============================================================================ */
+-- 0. Kosongkan tabel agar berkas bersifat idempotent (KU-01)
+TRUNCATE TABLE penugasan, pegawai, proyek, jabatan, departemen CASCADE;
 
--- ============================================================================
--- Q1
--- Kebutuhan  : Daftar pegawai bergaji di atas rata-rata gaji seluruh pegawai,
---              diurutkan dari gaji tertinggi.
--- Dekomposisi: Langkah 1: subquery menghitung satu nilai AVG(gaji) dari seluruh
---              tabel pegawai.
---              Langkah 2: query utama menyaring pegawai yang gajinya lebih besar
---              dari nilai skalar hasil langkah 1.
--- Teknik     : Single-row subquery di klausa WHERE dengan operator '>'.
---              Aman memakai '>' karena AVG() tanpa GROUP BY selalu mengembalikan
---              tepat 1 baris. Bila subquery mengembalikan >1 baris, PostgreSQL
---              menolak dengan galat "more than one row returned by a subquery
---              used as an expression".
---              Alternatif: menghitung AVG di query terpisah lalu menulis
---              angkanya manual; ditolak karena nilainya statis dan basi begitu
---              data berubah.
--- Performa   : Subquery independen (tidak berkorelasi), dievaluasi 1 kali lalu
---              hasilnya dipakai sebagai konstanta. Sekitar separuh baris lolos
---              filter, sehingga indeks pada gaji kecil manfaatnya; planner
---              umumnya tetap memilih Seq Scan (lihat 06_indeks.sql).
--- Hasil yang diharapkan: rata-rata gaji 6.457.582,25; 5.020 baris. Lima baris
---              teratas: P001 (20.350.000), P002, P007, P017, P003.
--- ============================================================================
+-- 1. Data Master Departemen (D01-D05)
+-- Catatan Desain Uji: D05 (Riset & Inovasi) sengaja tidak memiliki pegawai yang
+-- ditugaskan pada proyek mana pun untuk menguji Q3 (KU-04).
+INSERT INTO departemen (kode_dept, nama_dept, lokasi_dept) VALUES
+    ('D01', 'Teknologi Informasi', 'Jakarta'),
+    ('D02', 'Keuangan & Akuntansi', 'Jakarta'),
+    ('D03', 'Sumber Daya Manusia', 'Bandung'),
+    ('D04', 'Pemasaran & Penjualan', 'Surabaya'),
+    ('D05', 'Riset & Inovasi', 'Yogyakarta');
+
+-- 2. Data Master Jabatan (J01-J04)
+INSERT INTO jabatan (kode_jabatan, nama_jabatan) VALUES
+    ('J01', 'Staf Junior'),
+    ('J02', 'Analis Senior'),
+    ('J03', 'Kepala Bagian'),
+    ('J04', 'Manajer');
+
+-- 3. Data Master Proyek (PR01-PR05)
+INSERT INTO proyek (kode_proyek, nama_proyek) VALUES
+    ('PR01', 'Modernisasi ERP Core'),
+    ('PR02', 'Audit Kepatuhan Sistem'),
+    ('PR03', 'Portal Layanan Karyawan'),
+    ('PR04', 'Analitik Prediktif Pasar'),
+    ('PR05', 'Sistem Keamanan Zero-Trust');
+
+-- 4. Data 30 Pegawai Manual (P001 - P030) dengan variasi umur, status, & gaji
+INSERT INTO pegawai (nip, nama_pegawai, umur, status_pegawai, gaji, kode_dept, kode_jabatan) VALUES
+    ('P001', 'Budi Santoso',      42, 'Aktif',       18500000, 'D01', 'J04'),
+    ('P002', 'Rina Wijaya',       38, 'Aktif',       16000000, 'D01', 'J03'),
+    ('P003', 'Dimas Pratama',     34, 'Aktif',       13500000, 'D01', 'J02'),
+    ('P004', 'Siti Rahmawati',    31, 'Aktif',       12000000, 'D01', 'J02'),
+    ('P005', 'Andi Saputra',      28, 'Aktif',        9500000, 'D01', 'J01'),
+    ('P006', 'Maya Kusuma',       26, 'Aktif',        8800000, 'D01', 'J01'),
+    ('P007', 'Hendra Gunawan',    61, 'Pensiun',     15000000, 'D02', 'J04'),
+    ('P008', 'Lestari Putri',     44, 'Aktif',       11500000, 'D02', 'J03'),
+    ('P009', 'Fajar Nugroho',     36, 'Aktif',        8500000, 'D02', 'J02'),
+    ('P010', 'Nadia Permata',     29, 'Aktif',        7200000, 'D02', 'J01'),
+    ('P011', 'Rizky Ramadhan',    27, 'Aktif',        6800000, 'D02', 'J01'),
+    ('P012', 'Dewi Anggraini',    62, 'Pensiun',     12500000, 'D03', 'J04'),
+    ('P013', 'Eko Prasetyo',      45, 'Aktif',        9000000, 'D03', 'J03'),
+    ('P014', 'Fitri Handayani',   33, 'Aktif',        6500000, 'D03', 'J02'),
+    ('P015', 'Galih Setiawan',    30, 'Aktif',        5200000, 'D03', 'J01'),
+    ('P016', 'Intan Maharani',    25, 'Aktif',        4800000, 'D03', 'J01'),
+    ('P017', 'Joko Susilo',       60, 'Pensiun',     14000000, 'D04', 'J04'),
+    ('P018', 'Kartika Sari',      52, 'Pra-Pensiun', 10200000, 'D04', 'J03'),
+    ('P019', 'Lukman Hakim',      39, 'Aktif',        7800000, 'D04', 'J02'),
+    ('P020', 'Mega Utami',        32, 'Aktif',        6100000, 'D04', 'J01'),
+    ('P021', 'Nanda Kurniawan',   29, 'Aktif',        5500000, 'D04', 'J01'),
+    ('P022', 'Oki Firmansyah',    27, 'Aktif',        5300000, 'D04', 'J01'),
+    ('P023', 'Putri Amelia',      41, 'Aktif',        9800000, 'D05', 'J03'),
+    ('P024', 'Qori Maulana',      35, 'Aktif',        7400000, 'D05', 'J02'),
+    ('P025', 'Reza Pahlevi',      30, 'Aktif',        5900000, 'D05', 'J01'),
+    ('P026', 'Salsa Nabila',      26, 'Aktif',        5100000, 'D05', 'J01'),
+    ('P027', 'Taufik Hidayat',    48, 'Pra-Pensiun',  8200000, 'D01', 'J02'),
+    ('P028', 'Umi Kalsum',        64, 'Pensiun',      6400000, 'D02', 'J01'),
+    ('P029', 'Vina Panduwinata',  55, 'Pra-Pensiun',  5700000, 'D03', 'J01'),
+    ('P030', 'Wahyu Hidayat',     63, 'Pensiun',      5000000, 'D04', 'J01');
+
+-- 5. Data Penugasan Proyek (24 baris; D05 & P023-P030 sengaja kosong untuk KU-04 & KU-05)
+INSERT INTO penugasan (nip, kode_proyek, jam_kerja) VALUES
+    ('P001', 'PR01', 120),
+    ('P001', 'PR05', 80),
+    ('P002', 'PR01', 140),
+    ('P003', 'PR01', 160),
+    ('P003', 'PR04', 60),
+    ('P004', 'PR05', 150),
+    ('P005', 'PR01', 100),
+    ('P006', 'PR03', 90),
+    ('P007', 'PR02', 110),
+    ('P008', 'PR02', 130),
+    ('P009', 'PR01', 95),
+    ('P010', 'PR02', 85),
+    ('P011', 'PR02', 75),
+    ('P012', 'PR03', 100),
+    ('P013', 'PR03', 120),
+    ('P014', 'PR03', 110),
+    ('P015', 'PR03', 70),
+    ('P016', 'PR03', 65),
+    ('P017', 'PR04', 115),
+    ('P018', 'PR04', 135),
+    ('P019', 'PR04', 125),
+    ('P020', 'PR04', 90),
+    ('P021', 'PR04', 80),
+    ('P022', 'PR04', 85);
+
+-- 6. Pembangkitan 10.000 Data Pegawai Uji Indeks (G1 - G10000) dengan Umur Acak
+-- Seed tetap digunakan agar pembangkitan umur acak bersifat deterministik
+-- Rentang umur: 25 s.d. 68 tahun (44 variasi)
+-- Klasifikasi status:
+--   * umur >= 60          -> 'Pensiun'
+--   * umur 46 s.d. 59     -> 'Pra-Pensiun'
+--   * umur <= 45 (30..45) -> 'Aktif'
+SELECT setseed(0.20261106);
+
+INSERT INTO pegawai (nip, nama_pegawai, umur, status_pegawai, gaji, kode_dept, kode_jabatan)
 SELECT
-    nip,
-    nama_pegawai,
-    gaji
-FROM pegawai
-WHERE gaji > (
-    SELECT AVG(gaji)
-    FROM pegawai
-)
-ORDER BY gaji DESC, nip ASC;
+    'G' || g,
+    'Pegawai ' || g,
+    umur_acak,
+    CASE
+        WHEN umur_acak >= 60 THEN 'Pensiun'
+        WHEN umur_acak >= 46 THEN 'Pra-Pensiun'
+        ELSE 'Aktif'
+    END,
+    4000000 + (g % 50) * 100000,
+    'D0' || ((g % 5) + 1),
+    'J0' || ((g % 4) + 1)
+FROM (
+    SELECT g, 25 + floor(random() * 44)::int AS umur_acak
+    FROM generate_series(1, 10000) AS g
+) sub;
 
--- ============================================================================
--- KU-03
--- Verifikasi manual: jumlah baris Q1 harus sama dengan hitungan terpisah
--- pegawai bergaji > AVG(gaji). Hasil yang diharapkan: rata_rata_gaji =
--- 6457582.25 dan jumlah_baris_q1 = 5020.
--- ============================================================================
-SELECT
-    ROUND(AVG(gaji), 2) AS rata_rata_gaji,
-    COUNT(*) FILTER (WHERE gaji > (SELECT AVG(gaji) FROM pegawai)) AS jumlah_baris_q1
-FROM pegawai;
+-- 7. Operasi DML: UPDATE
+-- Penyesuaian gaji sebesar 10% untuk Budi Santoso (P001) -> 20.350.000
+UPDATE pegawai
+SET gaji = gaji * 1.10
+WHERE nip = 'P001';
 
+-- 8. Operasi DML: DELETE
+INSERT INTO penugasan (nip, kode_proyek, jam_kerja)
+VALUES ('P022', 'PR03', 15);
 
--- ============================================================================
--- Q2
--- Kebutuhan  : Pegawai yang gajinya melampaui seluruh pegawai di Departemen
---              Sumber Daya Manusia ('D03').
--- Dekomposisi: Langkah 1: subquery mengambil semua gaji pegawai kode_dept='D03'.
---              Langkah 2: query utama membandingkan gaji tiap pegawai terhadap
---              seluruh nilai himpunan itu dengan '> ALL'.
--- Teknik     : Multiple-row subquery di WHERE dengan '> ALL'.
---              '> ALL' mewajibkan gaji lebih besar dari nilai MAKSIMUM himpunan
---              (ketat: yang bergaji sama tidak lolos, jadi P012 sendiri tidak
---              muncul). '> ANY' cukup lebih besar dari nilai MINIMUM himpunan
---              dan akan meloloskan hampir semua pegawai. Bila himpunan kosong,
---              '> ALL' bernilai TRUE (semua pegawai lolos), sedangkan '> ANY'
---              bernilai FALSE.
---              Alternatif: p.gaji > (SELECT MAX(gaji) ...). Hasilnya sama bila
---              D03 punya pegawai; pada himpunan kosong MAX bernilai NULL
---              sehingga tidak ada baris lolos (perilaku berbeda).
--- Performa   : Subquery independen. PostgreSQL umumnya mengeksekusi '> ALL
---              (subquery)' sebagai SubPlan dan tidak otomatis mengubahnya menjadi
---              MAX. Bentuk MAX dapat dilayani Index Only Scan pada indeks
---              komposit (kode_dept, gaji). Kolom yang layak diindeks:
---              pegawai(kode_dept, gaji). Perbandingan rencana ada di
---              06_indeks.sql.
--- Hasil yang diharapkan: 5 baris (gaji > 12.500.000): P001 (20.350.000),
---              P002 (16.000.000), P007 (15.000.000), P017 (14.000.000),
---              P003 (13.500.000).
--- ============================================================================
-SELECT
-    p.nip,
-    p.nama_pegawai,
-    d.nama_dept,
-    p.gaji
-FROM pegawai p
-JOIN departemen d ON p.kode_dept = d.kode_dept
-WHERE p.gaji > ALL (
-    SELECT gaji
-    FROM pegawai
-    WHERE kode_dept = 'D03'
-)
-ORDER BY p.gaji DESC;
+DELETE FROM penugasan
+WHERE nip = 'P022' AND kode_proyek = 'PR03';
 
+-- 9. KASUS UJI KU-02: pelanggaran FOREIGN KEY harus ditolak
+DO $$
+BEGIN
+    EXECUTE $q$INSERT INTO penugasan (nip, kode_proyek, jam_kerja)
+                VALUES ('P999', 'PR01', 40)$q$;
+    RAISE EXCEPTION 'KU-02 Uji 1 GAGAL: INSERT tidak ditolak';
+EXCEPTION WHEN foreign_key_violation THEN
+    RAISE NOTICE 'KU-02 Uji 1 DITOLAK sesuai harapan: %', SQLERRM;
+END
+$$;
 
--- ============================================================================
--- Q3
--- Kebutuhan  : Departemen yang tidak punya satu pun pegawai yang ditugaskan
---              pada proyek mana pun.
--- Dekomposisi: Langkah 1: untuk tiap baris departemen d, subquery mencari
---              pegawai departemen itu yang tercatat di penugasan.
---              Langkah 2: departemen lolos bila tidak ada kecocokan sama sekali.
--- Teknik     : Correlated subquery dengan NOT EXISTS. Dipilih dibanding NOT IN
---              karena NOT EXISTS memakai logika dua nilai dan kebal terhadap
---              NULL: satu nilai NULL di hasil subquery NOT IN membuat seluruh
---              hasil menjadi kosong (unknown). Dibanding LEFT JOIN ... IS NULL,
---              NOT EXISTS lebih langsung menyatakan maksud "tidak ada".
--- Performa   : Secara konsep dievaluasi per baris departemen (hanya 5-6 baris);
---              planner lazimnya mengubahnya menjadi anti join. Indeks pada
---              pegawai(kode_dept) dan PK penugasan(nip, kode_proyek) membantu.
--- Hasil yang diharapkan: 1 baris, D05 Riset & Inovasi (Yogyakarta), karena
---              P023-P026 tidak punya penugasan (KU-04).
--- ============================================================================
-SELECT
-    d.kode_dept,
-    d.nama_dept,
-    d.lokasi_dept
-FROM departemen d
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM pegawai p
-    JOIN penugasan pn ON p.nip = pn.nip
-    WHERE p.kode_dept = d.kode_dept
-)
-ORDER BY d.kode_dept;
-
--- ============================================================================
--- KU-04
--- Verifikasi: tambahkan departemen baru D06 tanpa pegawai, jalankan ulang Q3,
--- lalu ROLLBACK agar data awal tidak berubah. Hasil yang diharapkan di dalam
--- transaksi: 2 baris (D05 dan D06). Setelah ROLLBACK, D06 hilang.
--- ============================================================================
-BEGIN;
-INSERT INTO departemen (kode_dept, nama_dept, lokasi_dept)
-VALUES ('D06', 'Hukum & Kepatuhan', 'Medan');
-
-SELECT
-    d.kode_dept,
-    d.nama_dept,
-    d.lokasi_dept
-FROM departemen d
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM pegawai p
-    JOIN penugasan pn ON p.nip = pn.nip
-    WHERE p.kode_dept = d.kode_dept
-)
-ORDER BY d.kode_dept;
-ROLLBACK;
-
-
--- ============================================================================
--- Q4
--- Kebutuhan  : Departemen yang rata-rata gajinya melebihi rata-rata gaji
---              perusahaan, lengkap dengan jumlah pegawai dan total gaji.
--- Dekomposisi: Langkah 1: subquery di FROM (inline view) menghitung COUNT, SUM,
---              dan AVG gaji per kode_dept.
---              Langkah 2: query utama men-JOIN hasilnya ke departemen dan
---              menyaring rata-rata departemen > AVG(gaji) perusahaan (subquery
---              skalar di WHERE).
--- Teknik     : Subquery di FROM + JOIN + agregasi, dipadukan dengan single-row
---              subquery. Lebih jelas dan mudah dirawat daripada beberapa query
---              terpisah yang hasilnya dibandingkan manual, karena seluruh
---              logika berada dalam satu pernyataan deklaratif. Alternatif:
---              GROUP BY ... HAVING AVG(gaji) > (SELECT AVG(gaji) ...) lebih
---              ringkas; inline view dipilih agar agregat per departemen bisa
---              dipakai ulang sebagai kolom keluaran.
--- Performa   : Agregasi per departemen dihitung 1 kali (HashAggregate) pada
---              10.030 baris, lalu di-JOIN ke tabel departemen yang kecil. AVG
---              perusahaan dihitung 1 kali. Indeks tidak banyak membantu karena
---              seluruh baris pegawai harus dibaca untuk diagregasi.
--- Hasil yang diharapkan: 2 baris. D05 (2.004 pegawai, rata-rata 6.650.798,40)
---              lalu D04 (2.007 pegawai, rata-rata 6.554.010,96). Rata-rata
---              perusahaan 6.457.582,25.
--- ============================================================================
-SELECT
-    d.kode_dept,
-    d.nama_dept,
-    agregat.jumlah_pegawai,
-    agregat.total_gaji,
-    ROUND(agregat.rata_gaji, 2) AS rata_gaji_dept
-FROM departemen d
-JOIN (
-    SELECT
-        kode_dept,
-        COUNT(nip) AS jumlah_pegawai,
-        SUM(gaji) AS total_gaji,
-        AVG(gaji) AS rata_gaji
-    FROM pegawai
-    GROUP BY kode_dept
-) agregat ON d.kode_dept = agregat.kode_dept
-WHERE agregat.rata_gaji > (
-    SELECT AVG(gaji)
-    FROM pegawai
-)
-ORDER BY agregat.rata_gaji DESC;
-
-
--- ============================================================================
--- Q5
--- Kebutuhan  : Nama pegawai manual beserta jumlah proyek yang diikutinya,
---              termasuk angka 0 bagi yang tidak berproyek.
--- Dekomposisi: Langkah 1: query utama membaca pegawai ber-NIP awalan 'P'.
---              Langkah 2: untuk tiap pegawai, scalar subquery di SELECT
---              menghitung baris penugasan miliknya.
--- Teknik     : Correlated scalar subquery di klausa SELECT. COUNT(*) selalu
---              mengembalikan 0 (bukan NULL) bila tidak ada baris cocok, sehingga
---              pegawai tanpa proyek tampil 0 (KU-05). Alternatif: LEFT JOIN +
---              GROUP BY (lihat Q5b) memberi hasil sama.
--- Performa   : Subquery berkorelasi berpotensi dievaluasi per baris pegawai
---              (pola N+1) bila planner tidak mengoptimalkannya. Di sini hanya 30
---              baris (filter 'P%') dan pencarian per nip dilayani PK komposit
---              (nip, kode_proyek). Untuk data besar, LEFT JOIN + GROUP BY lebih
---              aman.
--- Hasil yang diharapkan: 30 baris. P001 dan P003 = 2 proyek; P002 dan
---              P004-P022 = 1 proyek; P023-P030 (8 pegawai) = 0.
--- ============================================================================
-SELECT
-    p.nip,
-    p.nama_pegawai,
-    (
-        SELECT COUNT(*)
-        FROM penugasan pn
-        WHERE pn.nip = p.nip
-    ) AS jumlah_proyek
-FROM pegawai p
-WHERE p.nip LIKE 'P%'
-ORDER BY jumlah_proyek DESC, p.nip ASC;
-
--- ============================================================================
--- Q5b
--- Padanan Q5 tanpa pola N+1 (LEFT JOIN + GROUP BY). Hasil yang diharapkan
--- identik dengan Q5: 30 baris, P023-P030 bernilai 0.
--- ============================================================================
-SELECT
-    p.nip,
-    p.nama_pegawai,
-    COUNT(pn.kode_proyek) AS jumlah_proyek
-FROM pegawai p
-LEFT JOIN penugasan pn ON pn.nip = p.nip
-WHERE p.nip LIKE 'P%'
-GROUP BY p.nip, p.nama_pegawai
-ORDER BY jumlah_proyek DESC, p.nip ASC;
+DO $$
+BEGIN
+    EXECUTE $q$INSERT INTO pegawai (nip, nama_pegawai, umur, status_pegawai, gaji, kode_dept, kode_jabatan)
+                VALUES ('P999', 'Anonim', 35, 'Aktif', 5000000, 'D99', 'J01')$q$;
+    RAISE EXCEPTION 'KU-02 Uji 2 GAGAL: INSERT tidak ditolak';
+EXCEPTION WHEN foreign_key_violation THEN
+    RAISE NOTICE 'KU-02 Uji 2 DITOLAK sesuai harapan: %', SQLERRM;
+END
+$$;
